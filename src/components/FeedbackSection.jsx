@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { createFeedback, fetchFeedbacks } from '../api'
+import Reveal from './Reveal'
 
 const NAME_LIMIT = 20
 const MESSAGE_LIMIT = 300
@@ -67,6 +68,7 @@ export default function FeedbackSection() {
 
   return (
     <section className="feedback-section">
+      <Reveal>
       <div className="feedback-inner">
         <header className="feedback-head">
           <h2>{t('feedback.title')}</h2>
@@ -153,6 +155,7 @@ export default function FeedbackSection() {
           </div>
         </div>
       </div>
+      </Reveal>
     </section>
   )
 }

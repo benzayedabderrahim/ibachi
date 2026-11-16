@@ -9,6 +9,8 @@ import BackToTop from './components/BackToTop'
 import Home from './pages/Home'
 import Category from './pages/Category'
 import Admin from './pages/Admin'
+import Checkout from './pages/Checkout'
+import OrderTracking from './pages/OrderTracking'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -19,11 +21,16 @@ function ScrollToTop() {
 }
 
 function StoreLayout() {
+  const { pathname } = useLocation()
+  const isCheckout = pathname === '/checkout' || pathname === '/track'
+
   return (
     <>
       <Navbar />
       <main className="main">
         <Routes>
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/track" element={<OrderTracking />} />
           <Route path="/" element={<Home />} />
           {CATEGORIES.map((cat) => (
             <Route key={cat} path={`/${cat}`} element={<Category category={cat} />} />
@@ -31,9 +38,11 @@ function StoreLayout() {
           <Route path="*" element={<Home />} />
         </Routes>
       </main>
-      <FeedbackSection />
-      <Footer />
-      <BackToTop />
+      {!isCheckout && <>
+        <FeedbackSection />
+        <Footer />
+        <BackToTop />
+      </>}
     </>
   )
 }

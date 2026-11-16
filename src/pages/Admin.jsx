@@ -6,8 +6,12 @@ import {
   createProduct,
   deleteProduct,
   fetchProducts,
+  fetchOrders,
+  fetchStoreSettings,
   getToken,
   updateProduct,
+  updateOrder,
+  updateStoreSettings,
 } from '../api'
 import { CATEGORIES } from '../config'
 import SearchBar from '../components/SearchBar'
@@ -264,6 +268,9 @@ export default function Admin() {
   const [editing, setEditing] = useState(null)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
+  const [orders, setOrders] = useState([])
+  const [deliveryFee, setDeliveryFee] = useState('')
+  const [adminMessage, setAdminMessage] = useState('')
   const formRef = useRef(null)
 
   const loadProducts = useCallback(() => {
@@ -275,6 +282,15 @@ export default function Admin() {
   useEffect(() => {
     if (authed) loadProducts()
   }, [authed, loadProducts])
+
+  const loadOrdersAndSettings = useCallback(() => {
+    fetchOrders().then(setOrders).catch(() => setOrders([]))
+    fetchStoreSettings().then((settings) => setDeliveryFee(settings.delivery_fee)).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    if (authed) loadOrdersAndSettings()
+  }, [authed, loadOrdersAndSettings])
 
   // Search across name, description, and reference.
   const filtered = useMemo(() => {
@@ -304,6 +320,25 @@ export default function Admin() {
   const logout = () => {
     clearToken()
     setAuthed(false)
+  }
+
+  const saveDeliveryFee = async (event) => {
+    event.preventDefault()
+    try {
+      await updateStoreSettings({ delivery_fee: deliveryFee })
+      setAdminMessage('Frais de livraison enregistrés.')
+    } catch {
+      setAdminMessage('Enregistrement impossible.')
+    }
+  }
+
+  const changeOrderStatus = async (order, status) => {
+    try {
+      await updateOrder(order.id, { status })
+      loadOrdersAndSettings()
+    } catch {
+      setAdminMessage('Impossible de modifier cette commande.')
+    }
   }
 
   const handleEdit = (product) => {
@@ -348,6 +383,18 @@ export default function Admin() {
         <button className="admin-logout" onClick={logout}>Déconnexion</button>
       </header>
       <div className="admin-body">
+        <section className="admin-form">
+          <h2>Commandes ({orders.length})</h2>
+          <form className="admin-delivery-form" onSubmit={saveDeliveryFee}>
+            <label>Frais de livraison (TND)<input type="number" min="0" step="0.01" required value={deliveryFee} onChange={(e) => setDeliveryFee(e.target.value)} /></label>
+            <button type="submit">Enregistrer les frais</button>
+          </form>
+          {adminMessage && <p className="admin-hint">{adminMessage}</p>}
+          {orders.length === 0 ? <p className="admin-hint">Aucune commande pour le moment.</p> : <div className="admin-orders">{orders.map((order) => <article className="admin-order" key={order.id}>
+            <div><strong>{order.ticket_number || order.reference} · {order.full_name}</strong><p>{order.phone} · {order.address}, {order.city} {order.postal_code}</p><small>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(' · ')}</small></div>
+            <div className="admin-order-total"><b>{Number(order.total).toFixed(2)} TND</b><select aria-label={`Statut de ${order.ticket_number || order.reference}`} value={order.status} onChange={(e) => changeOrderStatus(order, e.target.value)}><option value="in_progress">IN PROGRESS</option><option value="taken_by_delivery">TAKEN BY THE DELIVERY</option><option value="delivered">DELIVERED</option></select></div>
+          </article>)}</div>}
+        </section>
         <div ref={formRef}>
           <ProductForm editing={editing} onDone={handleSaved} onCancel={() => setEditing(null)} />
         </div>

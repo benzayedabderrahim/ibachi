@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { CATEGORIES, SOCIAL_LINKS } from '../config'
 import { buildWhatsappLink } from '../api'
+import footerLogo from '../assets/ibachic-logo-stacked-color.svg'
 
 export default function Footer() {
   const { t } = useTranslation()
@@ -12,7 +13,7 @@ export default function Footer() {
     <footer className="footer">
       <div className="footer-inner">
         <div className="footer-col">
-          <span className="brand"><span className="brand-mark">Iba</span>Chic</span>
+          <img className="footer-logo" src={footerLogo} alt="IbaChic" />
           <p>{t('footer.tagline')}</p>
         </div>
 

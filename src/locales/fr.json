@@ -5,9 +5,11 @@
     "women": "Femmes",
     "men": "Hommes",
     "kids": "Enfants",
-    "accessories": "Accessoires"
+    "accessories": "Accessoires",
+    "track": "Suivre ma commande"
   },
   "hero": {
+    "eyebrow": "Mode & Accessoires",
     "title": "L'élégance, façon IbaChic",
     "subtitle": "Découvrez notre collection de vêtements et d'accessoires pour toute la famille. Commandez directement sur WhatsApp — simple et rapide.",
     "cta": "Découvrir la collection"
@@ -22,8 +24,16 @@
   "featured": "Produits en vedette",
   "searchResults": "Résultats de recherche",
   "shopByCategory": "Achetez par catégorie",
+  "trust": {
+    "delivery": "Livraison en Tunisie",
+    "governorates": "Partout, dans tous les gouvernorats",
+    "order": "Retour client",
+    "simple": "Dès 7 jours",
+    "confidence": "Achat en confiance",
+    "customerCare": "Un service client à l’écoute"
+  },
   "product": {
-    "order": "Commander sur WhatsApp",
+    "order": "Ajouter au panier",
     "reference": "Réf",
     "unavailable": "Indisponible pour le moment",
     "inStock": "Disponible",
@@ -36,6 +46,7 @@
     "loading": "Chargement des produits...",
     "error": "Impossible de charger les produits. Vérifiez que le serveur est démarré.",
     "empty": "Aucun produit dans cette catégorie pour le moment. Revenez bientôt !",
+    "all": "Tous",
     "viewAll": "Voir tout",
     "searchPlaceholder": "Rechercher un produit...",
     "noResults": "Aucun résultat pour « {{query}} »."

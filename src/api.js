@@ -10,6 +10,36 @@ export async function fetchProducts(params = {}) {
   return data.results ?? data
 }
 
+export async function fetchStoreSettings() {
+  const { data } = await client.get('/store-settings/')
+  return data
+}
+
+export async function updateStoreSettings(fields) {
+  const { data } = await client.patch('/store-settings/', fields, { headers: authHeader() })
+  return data
+}
+
+export async function createOrder(order) {
+  const { data } = await client.post('/orders/', order)
+  return data
+}
+
+export async function trackOrder(details) {
+  const { data } = await client.post('/orders/track/', details)
+  return data
+}
+
+export async function fetchOrders() {
+  const { data } = await client.get('/orders/', { headers: authHeader() })
+  return data.results ?? data
+}
+
+export async function updateOrder(id, fields) {
+  const { data } = await client.patch(`/orders/${id}/`, fields, { headers: authHeader() })
+  return data
+}
+
 // Build a WhatsApp deep link pre-filled with a message about a product.
 export function buildWhatsappLink(message) {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`
