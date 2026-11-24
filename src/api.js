@@ -78,6 +78,16 @@ export async function adminLogin(username, password) {
   return data
 }
 
+export async function fetchDeliveryStaff() {
+  const { data } = await client.get('/delivery/staff/', { headers: authHeader() })
+  return data.results ?? data
+}
+
+export async function createDeliveryStaff(staff) {
+  const { data } = await client.post('/delivery/staff/', staff, { headers: authHeader() })
+  return data
+}
+
 // Create a product. `fields` is a plain object; `imageFile` is optional File.
 export async function createProduct(fields, imageFile) {
   const form = new FormData()

@@ -3,11 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   adminLogin,
   clearToken,
+  createDeliveryStaff,
   createProduct,
   deleteProduct,
   deleteOrder,
   fetchProducts,
   fetchOrders,
+  fetchDeliveryStaff,
   fetchStoreSettings,
   getToken,
   updateProduct,
@@ -272,6 +274,10 @@ export default function Admin() {
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   const [orders, setOrders] = useState([])
+  const [deliveryStaff, setDeliveryStaff] = useState([])
+  const [staffForm, setStaffForm] = useState({ first_name: '', last_name: '', phone: '', password: '' })
+  const [staffBusy, setStaffBusy] = useState(false)
+  const [showStaffPassword, setShowStaffPassword] = useState(false)
   const [deliveryFee, setDeliveryFee] = useState('')
   const [adminMessage, setAdminMessage] = useState('')
   const [activeTab, setActiveTab] = useState('orders')
@@ -295,6 +301,14 @@ export default function Admin() {
   useEffect(() => {
     if (authed) loadOrdersAndSettings()
   }, [authed, loadOrdersAndSettings])
+
+  const loadDeliveryStaff = useCallback(() => {
+    fetchDeliveryStaff().then(setDeliveryStaff).catch(() => setDeliveryStaff([]))
+  }, [])
+
+  useEffect(() => {
+    if (authed) loadDeliveryStaff()
+  }, [authed, loadDeliveryStaff])
 
   // Search across name, description, and reference.
   const filtered = useMemo(() => {
@@ -336,7 +350,27 @@ export default function Admin() {
     }
   }
 
+  const addDeliveryStaff = async (event) => {
+    event.preventDefault()
+    setStaffBusy(true)
+    setAdminMessage('')
+    try {
+      await createDeliveryStaff({ ...staffForm, phone: staffForm.phone.replace(/\D/g, '') })
+      setStaffForm({ first_name: '', last_name: '', phone: '', password: '' })
+      setAdminMessage('Compte livreur créé. Il peut se connecter avec son numéro et son mot de passe.')
+      loadDeliveryStaff()
+    } catch (error) {
+      setAdminMessage(error?.response?.data?.detail || 'Création du compte impossible. Vérifiez le numéro et le mot de passe.')
+    } finally {
+      setStaffBusy(false)
+    }
+  }
+
   const changeOrderStatus = async (order, status) => {
+    if (status === 'taken_by_delivery' && !order.delivery_staff) {
+      setAdminMessage('Sélectionnez un livreur avant de confier la commande.')
+      return
+    }
     try {
       await updateOrder(order.id, { status })
       loadOrdersAndSettings()
@@ -419,10 +453,26 @@ export default function Admin() {
   return (
     <div className="admin-page">
       <header className="admin-header">
-        <div className="admin-nav-brand"><span className="admin-brand-sm"><span>Iba</span>Chic</span><span className="admin-brand-label">GESTION</span><nav><button className={activeTab === 'orders' ? 'active' : ''} onClick={() => setActiveTab('orders')}>Commandes</button><button className={activeTab === 'products' ? 'active' : ''} onClick={() => setActiveTab('products')}>Produits</button></nav></div>
+        <div className="admin-nav-brand"><span className="admin-brand-sm"><span>Iba</span>Chic</span><span className="admin-brand-label">GESTION</span><nav><button className={activeTab === 'orders' ? 'active' : ''} onClick={() => setActiveTab('orders')}>Commandes</button><button className={activeTab === 'products' ? 'active' : ''} onClick={() => setActiveTab('products')}>Produits</button><button className={activeTab === 'delivery-staff' ? 'active' : ''} onClick={() => setActiveTab('delivery-staff')}>Livreurs</button></nav></div>
         <div className="admin-header-actions"><button className={`admin-trash-link${activeTab === 'trash' ? ' active' : ''}`} title="Corbeille" aria-label="Ouvrir la corbeille" onClick={() => setActiveTab('trash')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg><span>{orders.filter((o) => o.status === 'D').length || ''}</span></button><button className="admin-logout" onClick={logout}>Déconnexion</button></div>
       </header>
-      {activeTab === 'trash' ? <div className="admin-dashboard">
+      {activeTab === 'delivery-staff' ? <div className="admin-dashboard">
+        <div className="admin-page-title"><div><h1>Comptes livreurs</h1><p>Créez les accès à l’application de livraison. Seuls les nom, téléphone, adresse et total sont visibles.</p></div></div>
+        <section className="admin-fee-panel delivery-staff-panel">
+          <form className="delivery-staff-form" onSubmit={addDeliveryStaff}>
+            <label>Prénom<input required value={staffForm.first_name} onChange={(e) => setStaffForm((s) => ({ ...s, first_name: e.target.value }))} autoComplete="given-name" /></label>
+            <label>Nom<input required value={staffForm.last_name} onChange={(e) => setStaffForm((s) => ({ ...s, last_name: e.target.value }))} autoComplete="family-name" /></label>
+            <label>Téléphone tunisien<input required inputMode="numeric" pattern="[0-9]{8}" maxLength={8} placeholder="20 000 000" value={staffForm.phone} onChange={(e) => setStaffForm((s) => ({ ...s, phone: e.target.value.replace(/\D/g, '').slice(0, 8) }))} autoComplete="tel-national" /></label>
+            <label>Mot de passe<div className="delivery-password-field"><input required minLength={8} type={showStaffPassword ? 'text' : 'password'} value={staffForm.password} onChange={(e) => setStaffForm((s) => ({ ...s, password: e.target.value }))} autoComplete="new-password" /><button type="button" onClick={() => setShowStaffPassword((visible) => !visible)} aria-label={showStaffPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} title={showStaffPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}>{showStaffPassword ? 'Masquer' : 'Afficher'}</button></div></label>
+            <button type="submit" disabled={staffBusy}>{staffBusy ? 'Création…' : 'Créer le compte'}</button>
+          </form>
+          {adminMessage && <p className="admin-hint">{adminMessage}</p>}
+        </section>
+        <section className="admin-orders-panel delivery-staff-list">
+          <h2>Équipe de livraison</h2>
+          {deliveryStaff.length === 0 ? <p className="admin-hint">Aucun compte livreur. Actualisez après en avoir créé un.</p> : deliveryStaff.map((staff) => <article className="delivery-staff-row" key={staff.id}><div><strong>{staff.first_name} {staff.last_name}</strong><p>+216 {staff.phone}</p></div><span className={staff.is_active ? 'staff-active' : 'staff-inactive'}>{staff.is_active ? 'Actif' : 'Désactivé'}</span></article>)}
+        </section>
+      </div> : activeTab === 'trash' ? <div className="admin-dashboard">
         <div className="admin-page-title"><div><h1>Corbeille</h1><p>Les commandes supprimées restent ici jusqu’à leur suppression définitive.</p></div></div>
         <section className="admin-orders-panel admin-trash-panel">
           {orders.filter((order) => order.status === 'D').length === 0 ? <p className="admin-hint">La corbeille est vide.</p> : <div className="admin-orders">{orders.filter((order) => order.status === 'D').map((order) => <article className="admin-order" key={order.id}>
@@ -441,14 +491,14 @@ export default function Admin() {
           {adminMessage && <p className="admin-hint">{adminMessage}</p>}
           {orders.filter((order) => order.status !== 'D').length === 0 ? <p className="admin-hint">Aucune commande pour le moment.</p> : <div className="admin-orders">{orders.filter((order) => order.status !== 'D').map((order) => <article className="admin-order" key={order.id}>
             <div><strong>{order.ticket_number || order.reference} · {order.full_name}</strong><p>{order.phone} · {order.address}, {order.city} {order.postal_code}</p><small>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(' · ')}</small></div>
-            <div className="admin-order-total"><b>{Number(order.total).toFixed(2)} TND</b><select aria-label={`Statut de ${order.ticket_number || order.reference}`} value={order.status} onChange={(e) => changeOrderStatus(order, e.target.value)}><option value="in_progress">IN PROGRESS</option><option value="taken_by_delivery">TAKEN BY THE DELIVERY</option><option value="delivered">DELIVERED</option></select><button className="admin-order-trash" title="Déplacer vers la corbeille" aria-label="Supprimer la commande" onClick={() => moveOrderToTrash(order)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg></button></div>
+            <div className="admin-order-total"><b>{Number(order.total).toFixed(2)} TND</b><select aria-label={`Livreur de ${order.ticket_number || order.reference}`} value={order.delivery_staff || ''} onChange={async (e) => { try { await updateOrder(order.id, { delivery_staff: e.target.value || null }); loadOrdersAndSettings() } catch { setAdminMessage('Impossible d’affecter ce livreur à la commande.') } }}><option value="">Choisir un livreur</option>{deliveryStaff.filter((staff) => staff.is_active).map((staff) => <option value={staff.id} key={staff.id}>{staff.first_name} {staff.last_name}</option>)}</select><select aria-label={`Statut de ${order.ticket_number || order.reference}`} value={order.status} onChange={(e) => changeOrderStatus(order, e.target.value)}><option value="in_progress">IN PROGRESS</option><option value="taken_by_delivery" disabled={!order.delivery_staff}>TAKEN BY THE DELIVERY</option><option value="delivered">DELIVERED</option></select><button className="admin-order-trash" title="Déplacer vers la corbeille" aria-label="Supprimer la commande" onClick={() => moveOrderToTrash(order)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg></button></div>
           </article>)}</div>}
         </section>
         <section className="admin-orders-panel">
           <div className="admin-order-filters"><span className="active">Toutes</span><span>En cours</span><span>Livrées</span></div>
           {orders.length === 0 ? <p className="admin-hint">Aucune commande pour le moment.</p> : <div className="admin-orders">{orders.map((order) => <article className="admin-order" key={order.id}>
             <div><strong>{order.full_name}</strong><p>N° {order.ticket_number || order.reference} · {order.phone}</p></div><small>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(' · ')}</small>
-            <div className="admin-order-total"><b>{Number(order.total).toFixed(2)} TND</b><select aria-label={`Statut de ${order.ticket_number || order.reference}`} value={order.status} onChange={(e) => changeOrderStatus(order, e.target.value)}><option value="in_progress">En cours</option><option value="taken_by_delivery">Prise en charge</option><option value="delivered">Livrée</option></select></div>
+            <div className="admin-order-total"><b>{Number(order.total).toFixed(2)} TND</b><select aria-label={`Livreur de ${order.ticket_number || order.reference}`} value={order.delivery_staff || ''} onChange={async (e) => { try { await updateOrder(order.id, { delivery_staff: e.target.value || null }); loadOrdersAndSettings() } catch { setAdminMessage('Impossible d’affecter ce livreur à la commande.') } }}><option value="">Choisir un livreur</option>{deliveryStaff.filter((staff) => staff.is_active).map((staff) => <option value={staff.id} key={staff.id}>{staff.first_name} {staff.last_name}</option>)}</select><select aria-label={`Statut de ${order.ticket_number || order.reference}`} value={order.status} onChange={(e) => changeOrderStatus(order, e.target.value)}><option value="in_progress">En cours</option><option value="taken_by_delivery" disabled={!order.delivery_staff}>Prise en charge</option><option value="delivered">Livrée</option></select></div>
           </article>)}</div>}
         </section>
       </div> : <div className="admin-dashboard">

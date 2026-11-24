@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "555654424441",
+    "project_id": "ibachic-6d9df",
+    "storage_bucket": "ibachic-6d9df.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:555654424441:android:1b025a8c3e6156e4a7f1a8",
+        "android_client_info": {
+          "package_name": "com.example.ibachic_livraison"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAlFiDaYEVSLBVmGQ7tCBUesHjYpc5TuF0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

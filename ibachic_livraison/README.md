@@ -1,17 +1,18 @@
-# ibachic_livraison
+# IbaChic Livraison
 
-A new Flutter project.
+Private Flutter app for the delivery team. Delivery staff accounts are created in the website admin panel under **Livreurs**; there is no public sign-up.
 
-## Getting Started
+## Run locally
 
-This project is a starting point for a Flutter application.
+Start the Django backend, then run:
 
-A few resources to get you started if this is your first Flutter project:
+```powershell
+flutter pub get
+flutter run -d chrome --dart-define=API_BASE=http://127.0.0.1:8000
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+For an Android emulator, `10.0.2.2` is used as the backend host by default. For a physical device, pass the computer's LAN URL with `--dart-define=API_BASE=http://<computer-ip>:8000` and allow that device through the backend host/CORS settings.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Sign in with the Tunisian phone number and password created by an administrator. The app only requests delivery-safe fields for orders marked **TAKEN BY THE DELIVERY**. Drivers can call the customer or mark a delivery complete. French and Tunisian Arabic (Tounsi) are available from the language selector.
+
+Use an HTTPS API URL for release builds.
