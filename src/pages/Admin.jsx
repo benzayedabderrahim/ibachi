@@ -5,6 +5,7 @@ import {
   clearToken,
   createProduct,
   deleteProduct,
+  deleteOrder,
   fetchProducts,
   fetchOrders,
   fetchStoreSettings,
@@ -204,12 +205,13 @@ function ProductForm({ editing, onDone, onCancel }) {
   )
 }
 
-function ProductCards({ products, onEdit, onDelete, onAdjustStock }) {
+function ProductCards({ products, onEdit, onDelete, onAdjustStock, selectedIds, onToggleSelect }) {
   return (
     <div className="admin-products">
       {products.map((p) => (
         <div className="admin-product" key={p.id}>
           <div className="admin-product-thumb">
+            <label className="admin-product-select"><input type="checkbox" checked={selectedIds.has(p.id)} onChange={() => onToggleSelect(p.id)} aria-label={`Sélectionner ${p.name}`} /></label>
             {p.image ? (
               <img src={p.image} alt={p.name} loading="lazy" />
             ) : (
@@ -265,12 +267,14 @@ function Pagination({ page, pageCount, onChange }) {
 export default function Admin() {
   const [authed, setAuthed] = useState(Boolean(getToken()))
   const [products, setProducts] = useState([])
+  const [selectedProductIds, setSelectedProductIds] = useState(() => new Set())
   const [editing, setEditing] = useState(null)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   const [orders, setOrders] = useState([])
   const [deliveryFee, setDeliveryFee] = useState('')
   const [adminMessage, setAdminMessage] = useState('')
+  const [activeTab, setActiveTab] = useState('orders')
   const formRef = useRef(null)
 
   const loadProducts = useCallback(() => {
@@ -341,6 +345,18 @@ export default function Admin() {
     }
   }
 
+  const moveOrderToTrash = async (order) => {
+    if (!window.confirm(`Déplacer la commande ${order.ticket_number || order.reference} vers la corbeille ?`)) return
+    try { await updateOrder(order.id, { status: 'D' }); loadOrdersAndSettings() }
+    catch { setAdminMessage('Impossible de supprimer cette commande. Le backend doit autoriser le statut D.') }
+  }
+
+  const permanentlyDeleteOrder = async (order) => {
+    if (!window.confirm(`Supprimer définitivement la commande ${order.ticket_number || order.reference} ? Cette action est irréversible.`)) return
+    try { await deleteOrder(order.id); loadOrdersAndSettings() }
+    catch { setAdminMessage('La suppression définitive a échoué.') }
+  }
+
   const handleEdit = (product) => {
     setEditing(product)
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -362,6 +378,30 @@ export default function Admin() {
     }
   }
 
+  const toggleProductSelection = (id) => {
+    setSelectedProductIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const handleDeleteSelected = async () => {
+    const selectedProducts = products.filter((product) => selectedProductIds.has(product.id))
+    if (!selectedProducts.length || !window.confirm(`Supprimer les ${selectedProducts.length} produits sélectionnés ?`)) return
+    try {
+      await Promise.all(selectedProducts.map((product) => deleteProduct(product.id)))
+      if (selectedProductIds.has(editing?.id)) setEditing(null)
+      setSelectedProductIds(new Set())
+      loadProducts()
+      setAdminMessage(`${selectedProducts.length} produit(s) supprimé(s).`)
+    } catch {
+      loadProducts()
+      setAdminMessage('Certaines suppressions ont échoué. Vérifiez votre session puis réessayez.')
+    }
+  }
+
   const handleAdjustStock = async (product, delta) => {
     const newStock = Math.max(0, (product.stock || 0) + delta)
     if (newStock === product.stock) return
@@ -379,30 +419,47 @@ export default function Admin() {
   return (
     <div className="admin-page">
       <header className="admin-header">
-        <span className="admin-brand-sm"><span>Iba</span>Chic — Gestion</span>
-        <button className="admin-logout" onClick={logout}>Déconnexion</button>
+        <div className="admin-nav-brand"><span className="admin-brand-sm"><span>Iba</span>Chic</span><span className="admin-brand-label">GESTION</span><nav><button className={activeTab === 'orders' ? 'active' : ''} onClick={() => setActiveTab('orders')}>Commandes</button><button className={activeTab === 'products' ? 'active' : ''} onClick={() => setActiveTab('products')}>Produits</button></nav></div>
+        <div className="admin-header-actions"><button className={`admin-trash-link${activeTab === 'trash' ? ' active' : ''}`} title="Corbeille" aria-label="Ouvrir la corbeille" onClick={() => setActiveTab('trash')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg><span>{orders.filter((o) => o.status === 'D').length || ''}</span></button><button className="admin-logout" onClick={logout}>Déconnexion</button></div>
       </header>
-      <div className="admin-body">
-        <section className="admin-form">
-          <h2>Commandes ({orders.length})</h2>
+      {activeTab === 'trash' ? <div className="admin-dashboard">
+        <div className="admin-page-title"><div><h1>Corbeille</h1><p>Les commandes supprimées restent ici jusqu’à leur suppression définitive.</p></div></div>
+        <section className="admin-orders-panel admin-trash-panel">
+          {orders.filter((order) => order.status === 'D').length === 0 ? <p className="admin-hint">La corbeille est vide.</p> : <div className="admin-orders">{orders.filter((order) => order.status === 'D').map((order) => <article className="admin-order" key={order.id}>
+            <div><strong>{order.full_name}</strong><p>N° {order.ticket_number || order.reference} · {order.phone}</p></div><small>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(' · ')}</small>
+            <div className="admin-trash-actions"><button onClick={() => changeOrderStatus(order, 'in_progress')}>Restaurer</button><button className="admin-trash-delete" onClick={() => permanentlyDeleteOrder(order)}>Supprimer définitivement</button></div>
+          </article>)}</div>}
+        </section>
+      </div> : activeTab === 'orders' ? <div className="admin-dashboard">
+        <div className="admin-page-title"><div><h1>Commandes</h1><p>Suivez les commandes et gérez les frais de livraison.</p></div></div>
+        <div className="admin-stats"><article><span>Commandes</span><strong>{orders.filter((order) => order.status !== 'D').length}</strong></article><article><span>En cours</span><strong>{orders.filter((order) => order.status === 'in_progress' || order.status === 'taken_by_delivery').length}</strong></article><article><span>Livrées</span><strong>{orders.filter((order) => order.status === 'delivered').length}</strong></article><article className="highlight"><span>Total encaissé</span><strong>{orders.filter((order) => order.status === 'delivered').reduce((sum, order) => sum + Number(order.total || 0), 0).toFixed(0)} TND</strong></article></div>
+        <section className="admin-fee-panel">
           <form className="admin-delivery-form" onSubmit={saveDeliveryFee}>
             <label>Frais de livraison (TND)<input type="number" min="0" step="0.01" required value={deliveryFee} onChange={(e) => setDeliveryFee(e.target.value)} /></label>
             <button type="submit">Enregistrer les frais</button>
           </form>
           {adminMessage && <p className="admin-hint">{adminMessage}</p>}
-          {orders.length === 0 ? <p className="admin-hint">Aucune commande pour le moment.</p> : <div className="admin-orders">{orders.map((order) => <article className="admin-order" key={order.id}>
+          {orders.filter((order) => order.status !== 'D').length === 0 ? <p className="admin-hint">Aucune commande pour le moment.</p> : <div className="admin-orders">{orders.filter((order) => order.status !== 'D').map((order) => <article className="admin-order" key={order.id}>
             <div><strong>{order.ticket_number || order.reference} · {order.full_name}</strong><p>{order.phone} · {order.address}, {order.city} {order.postal_code}</p><small>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(' · ')}</small></div>
-            <div className="admin-order-total"><b>{Number(order.total).toFixed(2)} TND</b><select aria-label={`Statut de ${order.ticket_number || order.reference}`} value={order.status} onChange={(e) => changeOrderStatus(order, e.target.value)}><option value="in_progress">IN PROGRESS</option><option value="taken_by_delivery">TAKEN BY THE DELIVERY</option><option value="delivered">DELIVERED</option></select></div>
+            <div className="admin-order-total"><b>{Number(order.total).toFixed(2)} TND</b><select aria-label={`Statut de ${order.ticket_number || order.reference}`} value={order.status} onChange={(e) => changeOrderStatus(order, e.target.value)}><option value="in_progress">IN PROGRESS</option><option value="taken_by_delivery">TAKEN BY THE DELIVERY</option><option value="delivered">DELIVERED</option></select><button className="admin-order-trash" title="Déplacer vers la corbeille" aria-label="Supprimer la commande" onClick={() => moveOrderToTrash(order)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg></button></div>
           </article>)}</div>}
         </section>
-        <div ref={formRef}>
-          <ProductForm editing={editing} onDone={handleSaved} onCancel={() => setEditing(null)} />
-        </div>
-
+        <section className="admin-orders-panel">
+          <div className="admin-order-filters"><span className="active">Toutes</span><span>En cours</span><span>Livrées</span></div>
+          {orders.length === 0 ? <p className="admin-hint">Aucune commande pour le moment.</p> : <div className="admin-orders">{orders.map((order) => <article className="admin-order" key={order.id}>
+            <div><strong>{order.full_name}</strong><p>N° {order.ticket_number || order.reference} · {order.phone}</p></div><small>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(' · ')}</small>
+            <div className="admin-order-total"><b>{Number(order.total).toFixed(2)} TND</b><select aria-label={`Statut de ${order.ticket_number || order.reference}`} value={order.status} onChange={(e) => changeOrderStatus(order, e.target.value)}><option value="in_progress">En cours</option><option value="taken_by_delivery">Prise en charge</option><option value="delivered">Livrée</option></select></div>
+          </article>)}</div>}
+        </section>
+      </div> : <div className="admin-dashboard">
+        <div className="admin-page-title"><div><h1>Produits existants</h1><p>{filtered.length} produits · page {page} sur {pageCount}</p></div><button className="admin-add-product" onClick={() => { setEditing(null); formRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>Ajouter un produit</button></div>
+        <div ref={formRef}><ProductForm editing={editing} onDone={handleSaved} onCancel={() => setEditing(null)} /></div>
         <div className="admin-list">
           <div className="admin-list-head">
-            <h2>Produits existants ({filtered.length}{filtered.length !== products.length ? ` / ${products.length}` : ''})</h2>
+            <h2>{filtered.length}{filtered.length !== products.length ? ` / ${products.length}` : ''} produits</h2>
+            {selectedProductIds.size > 0 && <button className="admin-del-selected" onClick={handleDeleteSelected}>Supprimer la sélection ({selectedProductIds.size})</button>}
           </div>
+          {pageItems.length > 0 && <label className="admin-select-page"><input type="checkbox" checked={pageItems.every((product) => selectedProductIds.has(product.id))} onChange={(event) => setSelectedProductIds((current) => { const next = new Set(current); pageItems.forEach((product) => event.target.checked ? next.add(product.id) : next.delete(product.id)); return next })} /> Sélectionner cette page</label>}
           <SearchBar value={query} onChange={setQuery} />
           {pageItems.length === 0 ? (
             <p className="grid-message">Aucun produit trouvé.</p>
@@ -412,11 +469,13 @@ export default function Admin() {
               onEdit={handleEdit}
               onDelete={handleDelete}
               onAdjustStock={handleAdjustStock}
+              selectedIds={selectedProductIds}
+              onToggleSelect={toggleProductSelection}
             />
           )}
           <Pagination page={page} pageCount={pageCount} onChange={setPage} />
         </div>
-      </div>
+      </div>}
     </div>
   )
 }

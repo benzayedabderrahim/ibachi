@@ -48,8 +48,8 @@ export default function ProductCard({ product }) {
           {stockBadge}
         </button>
       ) : (
-        <div className="card-media">
-          <div className="card-media-placeholder">IbaChic</div>
+        <div className={`card-media card-media-placeholder card-media-${product.category}`}>
+          <span>Photo produit</span>
           {stockBadge}
         </div>
       )}
@@ -72,14 +72,14 @@ export default function ProductCard({ product }) {
           <span className="card-price">
             {price} <small>{t('product.currency')}</small>
           </span>
-          <button
-            className={`btn-order${inStock ? '' : ' muted'}`}
-            type="button"
-            disabled={!inStock}
-            onClick={() => { add(product); navigate('/checkout') }}
-          >
-            {t('product.order')}
-          </button>
+          <div className="card-cart-actions">
+            <button className={`btn-order${inStock ? '' : ' muted'}`} type="button" disabled={!inStock} onClick={() => { add(product); navigate('/checkout') }}>
+              Commander
+            </button>
+            <button className="btn-add-cart" type="button" disabled={!inStock} onClick={() => add(product)}>
+              Ajouter au panier
+            </button>
+          </div>
         </div>
       </div>
     </article>

@@ -40,6 +40,10 @@ export async function updateOrder(id, fields) {
   return data
 }
 
+export async function deleteOrder(id) {
+  await client.delete(`/orders/${id}/`, { headers: authHeader() })
+}
+
 // Build a WhatsApp deep link pre-filled with a message about a product.
 export function buildWhatsappLink(message) {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`

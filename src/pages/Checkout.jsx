@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { createOrder, fetchStoreSettings } from '../api'
 import { useCart } from '../components/CartContext'
+import tunisiaFlag from '../assets/flag.png'
 import tunisianCities from '../data/tunisianCities.json'
 
 const money = (value) => `${Number(value).toFixed(2)} TND`
@@ -89,7 +90,7 @@ export default function Checkout() {
           <label>Ville<select autoComplete="address-level2" value={form.city} onChange={(event) => { const city = event.target.value; setForm((prev) => ({ ...prev, city, postal_code: cityByName.get(city) || '' })) }} required><option value="" disabled>Sélectionner une ville</option>{tunisianCities.map(({ city }) => <option key={city} value={city}>{city}</option>)}</select></label>
           <label>Code postal<input inputMode="numeric" pattern="\d{4}" maxLength="4" autoComplete="postal-code" placeholder="8000" value={form.postal_code} onChange={(event) => setForm((prev) => ({ ...prev, postal_code: event.target.value.replace(/\D/g, '').slice(0, 4) }))} required title="Code postal tunisien à 4 chiffres" /></label>
         </div>
-        <label>Téléphone tunisien<span className="phone-input"><span className="phone-prefix"><span aria-hidden="true">🇹🇳</span> +216 <span className="phone-chevron">⌄</span></span><input type="tel" autoComplete="tel-national" inputMode="numeric" placeholder="20 000 000" value={form.phone} onChange={updatePhone} required /></span></label>
+        <label>Téléphone tunisien<span className="phone-input"><span className="phone-prefix"><img className="phone-flag" src={tunisiaFlag} alt="Tunisie" /> +216 <span className="phone-chevron">⌄</span></span><input type="tel" autoComplete="tel-national" inputMode="numeric" placeholder="20 000 000" value={form.phone} onChange={updatePhone} required /></span></label>
         <small className="phone-help">8 chiffres. Nous vous appellerons pour confirmer la livraison.</small>
         {settingsError && <div className="delivery-error" role="alert"><span>ⓘ</span><p>Impossible de charger les frais de livraison. Réessayez plus tard.</p><button type="button" onClick={loadDeliveryFee}>Réessayer</button></div>}
         {error && <p className="checkout-error" role="alert">{error}</p>}

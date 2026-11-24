@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
-import { fetchProducts, buildWhatsappLink } from '../api'
+import { fetchProducts } from '../api'
 
 const HERO_CATEGORIES = ['women', 'men', 'accessories']
 
@@ -39,9 +39,6 @@ export default function Hero() {
           <p>{t('hero.subtitle')}</p>
           <div className="hero-actions">
             <Link to="/women" className="btn-primary">{t('hero.cta')}</Link>
-            <a className="btn-hero-secondary" href={buildWhatsappLink(t('footer.order'))} target="_blank" rel="noopener noreferrer">
-              {t('footer.order')}
-            </a>
           </div>
         </div>
 
@@ -49,6 +46,7 @@ export default function Hero() {
           {HERO_CATEGORIES.map((category) => (
             <div className={`hero-photo hero-photo-${category}`} key={category}>
               {photos[category] && <img src={photos[category]} alt={t(`categories.${category}.title`)} />}
+              {!photos[category] && <span className="hero-photo-placeholder">[PHOTO {t(`categories.${category}.title`)}]</span>}
               <span>{t(`categories.${category}.title`)}</span>
             </div>
           ))}

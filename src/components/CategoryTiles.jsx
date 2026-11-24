@@ -35,6 +35,7 @@ function CategoryTile({ category, images, index }) {
           />
         ))}
       </div>
+      {images.length === 0 && <span className="tile-photo-placeholder">[PHOTO {t(`categories.${category}.title`)}]</span>}
       <div className="tile-shade" />
       <div className="tile-overlay">
         <h3>{t(`categories.${category}.title`)}</h3>
