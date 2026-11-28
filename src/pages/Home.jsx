@@ -40,7 +40,7 @@ export default function Home() {
             <button type="button" className={!activeCategory ? 'active' : ''} onClick={() => setActiveCategory('')}>{t('common.all')}</button>
             {CATEGORIES.map((category) => <button type="button" key={category} className={activeCategory === category ? 'active' : ''} onClick={() => setActiveCategory(category)}>{t(`nav.${category}`)}</button>)}
           </div>
-          <ProductGrid category={activeCategory || undefined} limit={4} search={query} />
+          <ProductGrid category={activeCategory || undefined} limit={activeCategory ? 4 : undefined} search={query} />
         </section>
       </Reveal>
     </>

@@ -4,7 +4,6 @@ import { Routes, Route, useLocation } from 'react-router-dom'
 import { ADMIN_PATH, CATEGORIES } from './config'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
-import FeedbackSection from './components/FeedbackSection'
 import BackToTop from './components/BackToTop'
 import Home from './pages/Home'
 import Category from './pages/Category'
@@ -39,7 +38,6 @@ function StoreLayout() {
         </Routes>
       </main>
       {!isCheckout && <>
-        <FeedbackSection />
         <Footer />
         <BackToTop />
       </>}

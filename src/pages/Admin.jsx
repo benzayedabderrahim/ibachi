@@ -266,6 +266,22 @@ function Pagination({ page, pageCount, onChange }) {
   )
 }
 
+function AdminIcon({ name, size = 18 }) {
+  const paths = {
+    orders: <><rect x="4" y="4" width="16" height="17" rx="2" /><path d="M8 2v4M16 2v4M8 11h8M8 15h5" /></>,
+    products: <><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="m4.3 7.7 7.7 4.5 7.7-4.5M12 12.2V21" /></>,
+    staff: <><rect x="3" y="6" width="13" height="12" rx="1" /><path d="M16 10h3l2 3v5h-5M7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" /></>,
+    trash: <><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></>,
+    search: <><circle cx="10.8" cy="10.8" r="6.3" /><path d="m16 16 4.2 4.2" /></>,
+    logout: <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" /></>,
+    calendar: <><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 9h18" /></>,
+    clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+    check: <path d="m5 12 4 4L19 6" />,
+    card: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18" /></>,
+  }
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>
+}
+
 export default function Admin() {
   const [authed, setAuthed] = useState(Boolean(getToken()))
   const [products, setProducts] = useState([])
@@ -281,6 +297,8 @@ export default function Admin() {
   const [deliveryFee, setDeliveryFee] = useState('')
   const [adminMessage, setAdminMessage] = useState('')
   const [activeTab, setActiveTab] = useState('orders')
+  const [orderFilter, setOrderFilter] = useState('all')
+  const [orderSearch, setOrderSearch] = useState('')
   const formRef = useRef(null)
 
   const loadProducts = useCallback(() => {
@@ -334,6 +352,26 @@ export default function Admin() {
   }, [query])
 
   const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+
+  const visibleOrders = useMemo(() => {
+    const activeOrders = orders.filter((order) => order.status !== 'D')
+    const byStatus = activeOrders.filter((order) => {
+      if (orderFilter === 'progress') return order.status === 'in_progress' || order.status === 'taken_by_delivery'
+      if (orderFilter === 'delivered') return order.status === 'delivered'
+      return true
+    })
+    const term = orderSearch.trim().toLowerCase()
+    if (!term) return byStatus
+    return byStatus.filter((order) => [
+      order.ticket_number,
+      order.reference,
+      order.full_name,
+      order.phone,
+      order.address,
+      order.city,
+      ...(order.items || []).map((item) => item.product_name),
+    ].filter(Boolean).some((value) => String(value).toLowerCase().includes(term)))
+  }, [orders, orderFilter, orderSearch])
 
   const logout = () => {
     clearToken()
@@ -450,12 +488,33 @@ export default function Admin() {
 
   if (!authed) return <LoginScreen onLoggedIn={() => setAuthed(true)} />
 
+  const activeOrders = orders.filter((order) => order.status !== 'D')
+  const progressCount = activeOrders.filter((order) => order.status === 'in_progress' || order.status === 'taken_by_delivery').length
+  const deliveredOrders = activeOrders.filter((order) => order.status === 'delivered')
+  const collectedTotal = deliveredOrders.reduce((sum, order) => sum + Number(order.total || 0), 0)
+  const filteredTotal = visibleOrders.reduce((sum, order) => sum + Number(order.total || 0), 0)
+  const statusLabel = (status) => ({ in_progress: 'En cours', taken_by_delivery: 'Prise en charge', delivered: 'Livrée' }[status] || status)
+
   return (
-    <div className="admin-page">
-      <header className="admin-header">
-        <div className="admin-nav-brand"><span className="admin-brand-sm"><span>Iba</span>Chic</span><span className="admin-brand-label">GESTION</span><nav><button className={activeTab === 'orders' ? 'active' : ''} onClick={() => setActiveTab('orders')}>Commandes</button><button className={activeTab === 'products' ? 'active' : ''} onClick={() => setActiveTab('products')}>Produits</button><button className={activeTab === 'delivery-staff' ? 'active' : ''} onClick={() => setActiveTab('delivery-staff')}>Livreurs</button></nav></div>
-        <div className="admin-header-actions"><button className={`admin-trash-link${activeTab === 'trash' ? ' active' : ''}`} title="Corbeille" aria-label="Ouvrir la corbeille" onClick={() => setActiveTab('trash')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg><span>{orders.filter((o) => o.status === 'D').length || ''}</span></button><button className="admin-logout" onClick={logout}>Déconnexion</button></div>
-      </header>
+    <div className="admin-app-shell">
+      <aside className="admin-sidebar">
+        <div className="admin-sidebar-brand"><span><b>Iba</b>Chic</span><small>GESTION</small></div>
+        <nav className="admin-sidebar-nav" aria-label="Navigation administration">
+          <button className={activeTab === 'orders' ? 'active' : ''} onClick={() => setActiveTab('orders')}><AdminIcon name="orders" /><span>Commandes</span></button>
+          <button className={activeTab === 'products' ? 'active' : ''} onClick={() => setActiveTab('products')}><AdminIcon name="products" /><span>Produits</span></button>
+          <button className={activeTab === 'delivery-staff' ? 'active' : ''} onClick={() => setActiveTab('delivery-staff')}><AdminIcon name="staff" /><span>Livreurs</span></button>
+        </nav>
+        <div className="admin-sidebar-account"><span className="admin-account-avatar">A</span><span><b>Admin</b><small>Boutique IbaChic</small></span></div>
+      </aside>
+      <div className="admin-main-column">
+        <header className="admin-topbar">
+          <label className="admin-global-search"><AdminIcon name="search" /><input value={activeTab === 'products' ? query : orderSearch} onChange={(event) => activeTab === 'products' ? setQuery(event.target.value) : setOrderSearch(event.target.value)} placeholder={activeTab === 'products' ? 'Rechercher un produit...' : 'Rechercher une commande, un client...'} aria-label="Rechercher" /></label>
+          <div className="admin-topbar-actions">
+            <button className={`admin-trash-link${activeTab === 'trash' ? ' active' : ''}`} title="Corbeille" aria-label="Ouvrir la corbeille" onClick={() => setActiveTab('trash')}><AdminIcon name="trash" />{orders.filter((order) => order.status === 'D').length > 0 && <span>{orders.filter((order) => order.status === 'D').length}</span>}</button>
+            <button className="admin-logout" onClick={logout}><AdminIcon name="logout" /><span>Déconnexion</span></button>
+          </div>
+        </header>
+        <main className="admin-workspace">
       {activeTab === 'delivery-staff' ? <div className="admin-dashboard">
         <div className="admin-page-title"><div><h1>Comptes livreurs</h1><p>Créez les accès à l’application de livraison. Seuls les nom, téléphone, adresse et total sont visibles.</p></div></div>
         <section className="admin-fee-panel delivery-staff-panel">
@@ -482,24 +541,36 @@ export default function Admin() {
         </section>
       </div> : activeTab === 'orders' ? <div className="admin-dashboard">
         <div className="admin-page-title"><div><h1>Commandes</h1><p>Suivez les commandes et gérez les frais de livraison.</p></div></div>
-        <div className="admin-stats"><article><span>Commandes</span><strong>{orders.filter((order) => order.status !== 'D').length}</strong></article><article><span>En cours</span><strong>{orders.filter((order) => order.status === 'in_progress' || order.status === 'taken_by_delivery').length}</strong></article><article><span>Livrées</span><strong>{orders.filter((order) => order.status === 'delivered').length}</strong></article><article className="highlight"><span>Total encaissé</span><strong>{orders.filter((order) => order.status === 'delivered').reduce((sum, order) => sum + Number(order.total || 0), 0).toFixed(0)} TND</strong></article></div>
+        <div className="admin-stats"><article><span>Commandes</span><i><AdminIcon name="calendar" /></i><strong>{activeOrders.length}</strong></article><article><span>En cours</span><i><AdminIcon name="clock" /></i><strong>{progressCount}</strong></article><article><span>Livrées</span><i><AdminIcon name="check" /></i><strong>{deliveredOrders.length}</strong></article><article className="highlight"><span>Total encaissé</span><i><AdminIcon name="card" /></i><strong>{collectedTotal.toFixed(0)} TND</strong></article></div>
         <section className="admin-fee-panel">
           <form className="admin-delivery-form" onSubmit={saveDeliveryFee}>
-            <label>Frais de livraison (TND)<input type="number" min="0" step="0.01" required value={deliveryFee} onChange={(e) => setDeliveryFee(e.target.value)} /></label>
+            <label>Frais de livraison<div className="admin-fee-input"><input type="number" min="0" step="0.01" required value={deliveryFee} onChange={(e) => setDeliveryFee(e.target.value)} /><span>TND</span></div></label>
             <button type="submit">Enregistrer les frais</button>
           </form>
+          <p className="admin-fee-note">Appliqués à toutes les nouvelles commandes.</p>
           {adminMessage && <p className="admin-hint">{adminMessage}</p>}
-          {orders.filter((order) => order.status !== 'D').length === 0 ? <p className="admin-hint">Aucune commande pour le moment.</p> : <div className="admin-orders">{orders.filter((order) => order.status !== 'D').map((order) => <article className="admin-order" key={order.id}>
-            <div><strong>{order.ticket_number || order.reference} · {order.full_name}</strong><p>{order.phone} · {order.address}, {order.city} {order.postal_code}</p><small>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(' · ')}</small></div>
-            <div className="admin-order-total"><b>{Number(order.total).toFixed(2)} TND</b><select aria-label={`Livreur de ${order.ticket_number || order.reference}`} value={order.delivery_staff || ''} onChange={async (e) => { try { await updateOrder(order.id, { delivery_staff: e.target.value || null }); loadOrdersAndSettings() } catch { setAdminMessage('Impossible d’affecter ce livreur à la commande.') } }}><option value="">Choisir un livreur</option>{deliveryStaff.filter((staff) => staff.is_active).map((staff) => <option value={staff.id} key={staff.id}>{staff.first_name} {staff.last_name}</option>)}</select><select aria-label={`Statut de ${order.ticket_number || order.reference}`} value={order.status} onChange={(e) => changeOrderStatus(order, e.target.value)}><option value="in_progress">IN PROGRESS</option><option value="taken_by_delivery" disabled={!order.delivery_staff}>TAKEN BY THE DELIVERY</option><option value="delivered">DELIVERED</option></select><button className="admin-order-trash" title="Déplacer vers la corbeille" aria-label="Supprimer la commande" onClick={() => moveOrderToTrash(order)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg></button></div>
-          </article>)}</div>}
         </section>
-        <section className="admin-orders-panel">
-          <div className="admin-order-filters"><span className="active">Toutes</span><span>En cours</span><span>Livrées</span></div>
-          {orders.length === 0 ? <p className="admin-hint">Aucune commande pour le moment.</p> : <div className="admin-orders">{orders.map((order) => <article className="admin-order" key={order.id}>
-            <div><strong>{order.full_name}</strong><p>N° {order.ticket_number || order.reference} · {order.phone}</p></div><small>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(' · ')}</small>
-            <div className="admin-order-total"><b>{Number(order.total).toFixed(2)} TND</b><select aria-label={`Livreur de ${order.ticket_number || order.reference}`} value={order.delivery_staff || ''} onChange={async (e) => { try { await updateOrder(order.id, { delivery_staff: e.target.value || null }); loadOrdersAndSettings() } catch { setAdminMessage('Impossible d’affecter ce livreur à la commande.') } }}><option value="">Choisir un livreur</option>{deliveryStaff.filter((staff) => staff.is_active).map((staff) => <option value={staff.id} key={staff.id}>{staff.first_name} {staff.last_name}</option>)}</select><select aria-label={`Statut de ${order.ticket_number || order.reference}`} value={order.status} onChange={(e) => changeOrderStatus(order, e.target.value)}><option value="in_progress">En cours</option><option value="taken_by_delivery" disabled={!order.delivery_staff}>Prise en charge</option><option value="delivered">Livrée</option></select></div>
-          </article>)}</div>}
+        <section className="admin-orders-panel admin-table-panel">
+          <div className="admin-table-toolbar"><h2>Toutes les commandes</h2><div className="admin-order-filters"><button className={orderFilter === 'all' ? 'active' : ''} onClick={() => setOrderFilter('all')}>Toutes · {activeOrders.length}</button><button className={orderFilter === 'progress' ? 'active' : ''} onClick={() => setOrderFilter('progress')}>En cours · {progressCount}</button><button className={orderFilter === 'delivered' ? 'active' : ''} onClick={() => setOrderFilter('delivered')}>Livrées · {deliveredOrders.length}</button></div></div>
+          <div className="admin-table-scroll"><table className="admin-orders-table"><thead><tr><th>Client</th><th>Articles</th><th>Livreur</th><th>Statut</th><th>Montant</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
+            {visibleOrders.map((order) => {
+              const items = order.items || []
+              const clientName = order.full_name || 'Client'
+              const initials = clientName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+              const ticket = order.ticket_number || order.reference || order.id
+              const address = [order.address, order.city, order.postal_code].filter(Boolean).join(', ')
+              return <tr key={order.id}>
+                <td><div className="admin-client-cell"><span className="admin-client-avatar">{initials || 'C'}</span><span><b>{clientName}</b><small>{order.phone}</small>{address && <small>{address}</small>}</span></div></td>
+                <td><div className="admin-items-cell"><small>#{ticket}</small>{items.slice(0, 2).map((item, index) => <span className="admin-item-chip" key={item.id || `${item.product_name}-${index}`}>{item.product_name} × {item.quantity}</span>)}{items.length > 2 && <span className="admin-item-more">+{items.length - 2} articles</span>}</div></td>
+                <td><select className="admin-table-select" aria-label={`Livreur de ${ticket}`} value={order.delivery_staff || ''} onChange={async (event) => { try { await updateOrder(order.id, { delivery_staff: event.target.value || null }); loadOrdersAndSettings() } catch { setAdminMessage('Impossible d’affecter ce livreur à la commande.') } }}><option value="">Choisir un livreur</option>{deliveryStaff.filter((staff) => staff.is_active).map((staff) => <option value={staff.id} key={staff.id}>{staff.first_name} {staff.last_name}</option>)}</select></td>
+                <td><div className="admin-status-cell">{order.status === 'delivered' ? <span className="admin-status-pill status-delivered">Livrée</span> : <><select className="admin-table-select" aria-label={`Statut de ${ticket}`} value={order.status} onChange={(event) => changeOrderStatus(order, event.target.value)}><option value="in_progress">En cours</option><option value="taken_by_delivery" disabled={!order.delivery_staff}>Prise en charge</option><option value="delivered">Livrée</option></select><span className={`admin-status-pill status-${order.status}`}>{statusLabel(order.status)}</span></>}</div></td>
+                <td className="admin-amount-cell">{Number(order.total || 0).toFixed(2)} TND</td>
+                <td><button className="admin-order-trash" title="Déplacer vers la corbeille" aria-label={`Supprimer la commande ${ticket}`} onClick={() => moveOrderToTrash(order)}><AdminIcon name="trash" size={16} /></button></td>
+              </tr>
+            })}
+            {visibleOrders.length === 0 && <tr><td colSpan="6" className="admin-table-empty">{orderSearch ? 'Aucun résultat pour cette recherche.' : 'Aucune commande pour le moment.'}</td></tr>}
+          </tbody></table></div>
+          <footer className="admin-table-footer"><span>{visibleOrders.length} commande{visibleOrders.length === 1 ? '' : 's'}</span><span>Total : <b>{filteredTotal.toFixed(2)} TND</b></span></footer>
         </section>
       </div> : <div className="admin-dashboard">
         <div className="admin-page-title"><div><h1>Produits existants</h1><p>{filtered.length} produits · page {page} sur {pageCount}</p></div><button className="admin-add-product" onClick={() => { setEditing(null); formRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>Ajouter un produit</button></div>
@@ -526,6 +597,8 @@ export default function Admin() {
           <Pagination page={page} pageCount={pageCount} onChange={setPage} />
         </div>
       </div>}
+        </main>
+      </div>
     </div>
   )
 }
