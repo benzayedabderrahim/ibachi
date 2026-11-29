@@ -66,6 +66,13 @@ function CitySelect({ cities, value, onChange }) {
   </div>
 }
 
+function ContinueShopping({ className }) {
+  return <Link className={`checkout-continue ${className}`} to="/">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7M8 12h12" /></svg>
+    <span>Continuer mes achats</span>
+  </Link>
+}
+
 export default function Checkout() {
   const { items, setQuantity, clear } = useCart()
   const [deliveryFee, setDeliveryFee] = useState(null)
@@ -147,6 +154,8 @@ export default function Checkout() {
         {settingsError && <div className="delivery-error" role="alert"><span>ⓘ</span><p>Impossible de charger les frais de livraison. Réessayez plus tard.</p><button type="button" onClick={loadDeliveryFee}>Réessayer</button></div>}
         {error && <p className="checkout-error" role="alert">{error}</p>}
         <button className="checkout-submit" type="submit" disabled={busy || deliveryFee === null}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3M6 10h12l1 11H5l1-11Zm6 4v3" /></svg>{busy ? 'Envoi en cours…' : 'Commander'}</button>
+        {/* Mobile only: appears right under the Commander button */}
+        <ContinueShopping className="checkout-continue-mobile" />
         <small className="checkout-privacy">Vos informations sont utilisées uniquement pour la livraison.</small>
       </form>
 
@@ -159,7 +168,8 @@ export default function Checkout() {
         </li>)}</ul>
         <div className="checkout-totals"><p><span>Sous-total</span><strong>{money(subtotal)}</strong></p><p><span>Livraison</span><strong>{settingsError ? <span className="checkout-skeleton" /> : deliveryFee === null ? <span className="checkout-skeleton" /> : money(deliveryFee)}</strong></p><p className="checkout-total"><span>Total</span><strong>{deliveryFee === null ? <span className="checkout-skeleton total-skeleton" /> : money(subtotal + deliveryFee)}</strong></p></div>
         <div className="checkout-trust"><span><CartIcon type="truck" />Livraison en Tunisie</span><span><CartIcon type="shield" />Commande sécurisée</span></div>
-        <Link className="checkout-continue" to="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7M8 12h12" /></svg><span>Continuer mes achats</span></Link>
+        {/* Desktop only: hidden on mobile, where the link sits under Commander */}
+        <ContinueShopping className="checkout-continue-desktop" />
       </aside>
     </div>
   </section>

@@ -2932,3 +2932,25 @@ button.card-media {
   .admin-orders-table { min-width: 950px; }
   .admin-table-footer { padding: 0 14px; }
 }
+/* Add at the END of your checkout CSS file.
+   Higher specificity + !important so it can't be overridden by .checkout-continue. */
+
+/* Desktop/tablet: hide the in-form link */
+.checkout-form .checkout-continue-mobile {
+  display: none !important;
+}
+
+/* Mobile: show the link under "Commander", hide the one in the summary.
+   Change 900px to the breakpoint where your layout becomes one column. */
+@media (max-width: 900px) {
+  .checkout-form .checkout-continue-mobile {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .checkout-summary .checkout-continue-desktop {
+    display: none !important;
+  }
+}
