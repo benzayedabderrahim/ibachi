@@ -7,7 +7,7 @@ import { fetchProducts } from '../api'
 const HERO_CATEGORIES = ['women', 'men', 'accessories']
 
 export default function Hero() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [photos, setPhotos] = useState({})
 
   useEffect(() => {
@@ -27,18 +27,22 @@ export default function Hero() {
     return () => { active = false }
   }, [])
 
-  const title = t('hero.title')
-  const hasBrandEnd = title.endsWith('IbaChic')
+  const language = i18n.resolvedLanguage?.split('-')[0] || i18n.language?.split('-')[0]
+  const headline = language === 'ar'
+    ? <>أناقة <span>ترافقك أينما ذهبت</span></>
+    : language === 'en'
+      ? <>Elegance that <span>goes with you</span></>
+      : <>L’élégance qui <span>vous accompagne</span></>
 
   return (
     <section className="hero">
       <div className="hero-inner">
         <div className="hero-content">
-          <span className="hero-eyebrow">IbaChic · {t('hero.eyebrow')}</span>
-          <h1>{hasBrandEnd ? <>{title.replace(/\s*IbaChic$/, '')}<span>IbaChic</span></> : title}</h1>
+          <span className="hero-eyebrow"><i />Nouvelle collection</span>
+          <h1>{headline}</h1>
           <p>{t('hero.subtitle')}</p>
           <div className="hero-actions">
-            <Link to="/women" className="btn-primary">{t('hero.cta')}</Link>
+            <Link to="/women" className="btn-primary">{t('hero.cta')} <span aria-hidden="true">→</span></Link>
           </div>
         </div>
 
@@ -51,6 +55,7 @@ export default function Hero() {
             </div>
           ))}
         </div>
+        <div className="hero-pagination" aria-hidden="true"><span className="active" /><span /><span /></div>
       </div>
     </section>
   )

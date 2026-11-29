@@ -88,6 +88,15 @@ export async function createDeliveryStaff(staff) {
   return data
 }
 
+export async function updateDeliveryStaff(id, staff) {
+  const { data } = await client.patch(`/delivery/staff/${id}/`, staff, { headers: authHeader() })
+  return data
+}
+
+export async function deleteDeliveryStaff(id) {
+  await client.delete(`/delivery/staff/${id}/`, { headers: authHeader() })
+}
+
 // Create a product. `fields` is a plain object; `imageFile` is optional File.
 export async function createProduct(fields, imageFile) {
   const form = new FormData()

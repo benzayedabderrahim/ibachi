@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { createOrder, fetchStoreSettings } from '../api'
@@ -16,6 +16,54 @@ function Step({ number, label, state }) {
 function CartIcon({ type }) {
   if (type === 'truck') return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7zM7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" /></svg>
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3Zm0 3.1L7 8v3c0 3.5 2.1 6 5 7.3 2.9-1.3 5-3.8 5-7.3V8l-5-1.9Zm-1 8.5-2.2-2.2 1.4-1.4 1.1 1.1 2.5-2.5 1.4 1.4-3.9 3.6-.3.3Z" /></svg>
+}
+
+function CitySelect({ cities, value, onChange }) {
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const rootRef = useRef(null)
+  const triggerRef = useRef(null)
+  const searchRef = useRef(null)
+  const selected = cities.find(({ city }) => city === value)
+  const filteredCities = cities.filter(({ city }) => city.toLowerCase().includes(search.trim().toLowerCase()))
+
+  useEffect(() => {
+    if (!open) return undefined
+    const closeOnOutsideClick = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false)
+    }
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    searchRef.current?.focus()
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [open])
+
+  return <div className={`city-select${open ? ' is-open' : ''}`} ref={rootRef}>
+    <button ref={triggerRef} className="city-select-trigger" type="button" aria-label={selected ? `Ville sélectionnée : ${selected.city}` : 'Sélectionner une ville'} aria-required="true" aria-haspopup="listbox" aria-expanded={open} onClick={() => { setOpen((current) => !current); setSearch('') }}>
+      <span className={selected ? 'selected' : 'placeholder'}>{selected ? selected.city : 'Sélectionner une ville'}</span>
+      {selected && <small>{selected.postal_code}</small>}
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
+    </button>
+    {open && <div className="city-select-popover">
+      <label className="city-select-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m16 16 4.2 4.2" /></svg><input ref={searchRef} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher une ville..." aria-label="Rechercher une ville" /></label>
+      <div className="city-select-options" role="listbox" aria-label="Villes de Tunisie">
+        {filteredCities.map(({ city, postal_code }) => <button key={city} type="button" role="option" aria-selected={value === city} className={value === city ? 'selected' : ''} onClick={() => { onChange(city); setOpen(false); setSearch(''); triggerRef.current?.focus() }}>
+          <span dir="rtl">{city}</span><small>{postal_code}</small>{value === city && <b aria-hidden="true">✓</b>}
+        </button>)}
+        {filteredCities.length === 0 && <p className="city-select-empty">Aucune ville trouvée.</p>}
+      </div>
+      <div className="city-select-foot">Gouvernorats de Tunisie</div>
+    </div>}
+  </div>
 }
 
 export default function Checkout() {
@@ -46,6 +94,10 @@ export default function Checkout() {
 
   const submit = async (event) => {
     event.preventDefault()
+    if (!form.city) {
+      setError('Sélectionnez votre ville pour continuer.')
+      return
+    }
     if (!/^[24579]\d{7}$/.test(form.phone)) {
       setError('Saisissez un numéro tunisien valide à 8 chiffres.')
       return
@@ -87,7 +139,7 @@ export default function Checkout() {
         <label>Nom complet<input autoComplete="name" placeholder="Prénom et nom" value={form.full_name} onChange={update('full_name')} required minLength="2" /></label>
         <label>Adresse<input autoComplete="street-address" placeholder="Rue, numéro, appartement" value={form.address} onChange={update('address')} required /></label>
         <div className="checkout-fields">
-          <label>Ville<select autoComplete="address-level2" value={form.city} onChange={(event) => { const city = event.target.value; setForm((prev) => ({ ...prev, city, postal_code: cityByName.get(city) || '' })) }} required><option value="" disabled>Sélectionner une ville</option>{tunisianCities.map(({ city }) => <option key={city} value={city}>{city}</option>)}</select></label>
+          <div className="checkout-city-label"><span className="checkout-field-label">Ville</span><CitySelect cities={tunisianCities} value={form.city} onChange={(city) => setForm((prev) => ({ ...prev, city, postal_code: cityByName.get(city) || '' }))} /></div>
           <label>Code postal<input inputMode="numeric" pattern="\d{4}" maxLength="4" autoComplete="postal-code" placeholder="8000" value={form.postal_code} onChange={(event) => setForm((prev) => ({ ...prev, postal_code: event.target.value.replace(/\D/g, '').slice(0, 4) }))} required title="Code postal tunisien à 4 chiffres" /></label>
         </div>
         <label>Téléphone tunisien<span className="phone-input"><span className="phone-prefix"><img className="phone-flag" src={tunisiaFlag} alt="Tunisie" /> +216 <span className="phone-chevron">⌄</span></span><input type="tel" autoComplete="tel-national" inputMode="numeric" placeholder="20 000 000" value={form.phone} onChange={updatePhone} required /></span></label>
@@ -103,11 +155,11 @@ export default function Checkout() {
         <ul>{items.map((item) => <li className="checkout-item" key={item.id}>
           <div className="checkout-item-image">{item.image ? <img src={item.image} alt="" /> : <span>{item.name.slice(0, 1)}</span>}</div>
           <div className="checkout-item-info"><strong>{item.name}</strong><small>Réf. {item.mat}</small><div className="cart-quantity"><button type="button" aria-label={`Retirer un ${item.name}`} onClick={() => setQuantity(item.id, item.quantity - 1)}>−</button><span>{item.quantity}</span><button type="button" aria-label={`Ajouter un ${item.name}`} disabled={item.quantity >= item.stock} onClick={() => setQuantity(item.id, item.quantity + 1)}>+</button></div></div>
-          <div className="checkout-item-price"><b>{money(Number(item.price) * item.quantity)}</b><button className="cart-remove" type="button" onClick={() => setQuantity(item.id, 0)}>Supprimer</button></div>
+          <div className="checkout-item-price"><b>{money(Number(item.price) * item.quantity)}</b><button className="cart-remove" type="button" title={`Supprimer ${item.name} du panier`} onClick={() => setQuantity(item.id, 0)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg><span>Supprimer</span></button></div>
         </li>)}</ul>
         <div className="checkout-totals"><p><span>Sous-total</span><strong>{money(subtotal)}</strong></p><p><span>Livraison</span><strong>{settingsError ? <span className="checkout-skeleton" /> : deliveryFee === null ? <span className="checkout-skeleton" /> : money(deliveryFee)}</strong></p><p className="checkout-total"><span>Total</span><strong>{deliveryFee === null ? <span className="checkout-skeleton total-skeleton" /> : money(subtotal + deliveryFee)}</strong></p></div>
         <div className="checkout-trust"><span><CartIcon type="truck" />Livraison en Tunisie</span><span><CartIcon type="shield" />Commande sécurisée</span></div>
-        <Link className="checkout-continue" to="/">← Continuer mes achats</Link>
+        <Link className="checkout-continue" to="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7M8 12h12" /></svg><span>Continuer mes achats</span></Link>
       </aside>
     </div>
   </section>

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { fetchProducts } from '../api'
 import { CATEGORIES } from '../config'
 
-function CategoryTile({ category, images, index }) {
+function CategoryTile({ category, images, index, title, tileKey = category }) {
   const { t } = useTranslation()
   const [active, setActive] = useState(0)
 
@@ -25,7 +25,7 @@ function CategoryTile({ category, images, index }) {
   }, [images.length, index])
 
   return (
-    <Link to={`/${category}`} className={`category-tile tile-${category}`}>
+    <Link to={`/${category}`} aria-label={title || t(`categories.${category}.title`)} className={`category-tile tile-${tileKey}`}>
       <div className="tile-slides">
         {images.map((src, i) => (
           <div
@@ -38,7 +38,7 @@ function CategoryTile({ category, images, index }) {
       {images.length === 0 && <span className="tile-photo-placeholder">[PHOTO {t(`categories.${category}.title`)}]</span>}
       <div className="tile-shade" />
       <div className="tile-overlay">
-        <h3>{t(`categories.${category}.title`)}</h3>
+        <h3>{title || t(`categories.${category}.title`)}</h3>
         <p>{t(`categories.${category}.desc`)}</p>
         <span className="tile-cta">{t('categories.explore')} →</span>
       </div>
@@ -63,10 +63,16 @@ export default function CategoryTiles() {
       .catch(() => setByCategory({}))
   }, [])
 
+  const tiles = [
+    ...CATEGORIES.map((category) => ({ key: category, category })),
+    { key: 'watches', category: 'accessories', title: 'Montres' },
+    { key: 'bags', category: 'accessories', title: 'Sacs' },
+  ]
+
   return (
     <div className="category-tiles">
-      {CATEGORIES.map((cat, i) => (
-        <CategoryTile key={cat} category={cat} images={byCategory[cat] || []} index={i} />
+      {tiles.map((tile, i) => (
+        <CategoryTile key={tile.key} category={tile.category} title={tile.title} tileKey={tile.key} images={byCategory[tile.category] || []} index={i} />
       ))}
     </div>
   )
